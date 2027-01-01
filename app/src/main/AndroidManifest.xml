@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The microphone, and nothing else: no INTERNET, so what is said cannot leave the phone. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only to ask the system to remove this app, when FreeKey's menu says so. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_dictation"
+        android:label="@string/app_name">
+
+        <!-- Exported, but it answers only apps signed by the same key: FreeKey. -->
+        <service android:name=".Listen" android:exported="true" />
+
+        <!-- No launcher icon: the app lives in FreeKey's menu, which opens this to ask for the microphone or to remove the app. -->
+        <activity
+            android:name=".Ask"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

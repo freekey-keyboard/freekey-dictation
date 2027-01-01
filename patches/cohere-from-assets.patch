@@ -1,0 +1,81 @@
+diff --git a/sherpa-onnx/csrc/offline-cohere-transcribe-model.cc b/sherpa-onnx/csrc/offline-cohere-transcribe-model.cc
+index 0708193..1fe193f 100644
+--- a/sherpa-onnx/csrc/offline-cohere-transcribe-model.cc
++++ b/sherpa-onnx/csrc/offline-cohere-transcribe-model.cc
+@@ -37,6 +37,30 @@ static inline bool IsCudaProvider(const std::string &provider) {
+   return Contains(provider, "cuda");
+ }
+ 
++template <typename Manager, typename Init>
++void LoadModel(Manager *mgr, const std::string &name, Init init) {
++  auto buf = ReadFile(mgr, name);
++  init(buf.data(), buf.size());
++}
++
++#if __ANDROID_API__ >= 9
++// Stored uncompressed in the APK, the model is read where it lies: a copy
++// would double the memory needed while it loads.
++template <typename Init>
++void LoadModel(AAssetManager *mgr, const std::string &name, Init init) {
++  std::unique_ptr<AAsset, decltype(&AAsset_close)> asset(
++      AAssetManager_open(mgr, name.c_str(), AASSET_MODE_BUFFER), AAsset_close);
++  const void *data = asset ? AAsset_getBuffer(asset.get()) : nullptr;
++  if (!data) {  // compressed, or missing: ReadFile reports it
++    auto buf = ReadFile(mgr, name);
++    init(buf.data(), buf.size());
++    return;
++  }
++  init(const_cast<void *>(data),
++       static_cast<size_t>(AAsset_getLength64(asset.get())));
++}
++#endif
++
+ }  // namespace
+ 
+ class OfflineCohereTranscribeModel::Impl {
+@@ -73,10 +97,14 @@ class OfflineCohereTranscribeModel::Impl {
+         cpu_mem_info_(
+             Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault)),
+         is_cpu_provider_(config.provider == "cpu" || config.provider.empty()) {
+-    SHERPA_ONNX_LOGE(
+-        "Please copy files to SD card for Cohere Transcribe. It does not "
+-        "support using a manager");
+-    SHERPA_ONNX_EXIT(-1);
++    LoadModel(mgr, config.cohere_transcribe.encoder,
++              [this](void *p, size_t n) { InitEncoder(p, n); });
++    LoadModel(mgr, config.cohere_transcribe.decoder,
++              [this](void *p, size_t n) { InitDecoder(p, n); });
++
++    InitCudaIOBinding();
++
++    InitState();
+   }
+ 
+   std::pair<Ort::Value, Ort::Value> ForwardEncoder(Ort::Value features) {
+diff --git a/sherpa-onnx/jni/offline-recognizer.cc b/sherpa-onnx/jni/offline-recognizer.cc
+index 3a46d64..076809b 100644
+--- a/sherpa-onnx/jni/offline-recognizer.cc
++++ b/sherpa-onnx/jni/offline-recognizer.cc
+@@ -608,11 +608,19 @@ Java_com_k2fsa_sherpa_onnx_OfflineRecognizer_newFromAsset(JNIEnv *env,
+   }
+ #endif
+ 
+-  auto model = new sherpa_onnx::OfflineRecognizer(
++  // A damaged model or too little memory throws: escaping JNI, that would
++  // abort the whole process instead of failing this call.
++  sherpa_onnx::OfflineRecognizer *model = nullptr;
++  try {
++    model = new sherpa_onnx::OfflineRecognizer(
+ #if __ANDROID_API__ >= 9
+-      mgr,
++        mgr,
+ #endif
+-      config);
++        config);
++  } catch (const std::exception &e) {
++    SHERPA_ONNX_LOGE("Failed to load the model: %s", e.what());
++    return 0;
++  }
+ 
+   return (jlong)model;
+ }

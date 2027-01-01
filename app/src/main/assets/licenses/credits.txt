@@ -1,0 +1,14 @@
+Cohere Transcribe 2.0 Nano · Cohere · Apache 2.0	cohere-transcribe
+sherpa-onnx · k2-fsa · Apache 2.0	sherpa-onnx
+ONNX Runtime · Microsoft · MIT	onnxruntime
+kaldi-native-fbank · Apache 2.0	kaldi_native_fbank
+kaldi-decoder · Apache 2.0	kaldi_decoder
+kaldifst · Apache 2.0	kaldifst
+kaldi-hmm-gmm · Apache 2.0	kaldi_hmm_gmm
+kaldi-native-io · Apache 2.0	kaldi_native_io
+OpenFst · Apache 2.0	openfst
+simple-sentencepiece · Apache 2.0	simple-sentencepiece
+KISS FFT · BSD 3-Clause	kissfft
+JSON for Modern C++ · MIT	nlohmann-json
+utf8proc · MIT	utf8proc
+Eigen · MPL 2.0	eigen
